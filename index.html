@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Photobooth</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+
+      background: url("Christmas.png") no-repeat center center;
+      background-size: cover;
+
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .photobooth {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      align-items: center;
+    }
+
+    .booth-row {
+      display: flex;
+      gap: 20px;
+      align-items: center;
+    }
+
+    .preview {
+      margin-top: 10px;
+      margin-left: 70px;
+      width: 71vw; 
+      height: 76vh;
+      position: relative;
+      overflow: hidden;
+      object-fit: fill;
+      border-radius: 25px;
+    }
+
+    .preview video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      display: block;
+      border: 2px solid #ef4b4b;
+      border-radius: 25px;
+      transition: border-color 0.3s ease;
+    }
+
+    #countdown {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 150px;
+      color: white;
+      font-weight: bold;
+      text-shadow: 3px 3px 8px black;
+      display: none;
+      z-index: 10;
+    }
+
+    .strip-container {
+      position: relative;
+      margin-top: -10px;
+      width: 240px;
+      height: 612px;
+    }
+
+    .strip-frame {
+      display: none;
+    }
+
+    .photos {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .photos img {
+      position: absolute;
+      left: 15px;         
+      width: 209px;       
+      height: 140px;      
+      object-fit: cover;
+      border-radius: 2px;
+      background: #111;
+      z-index: 2;
+    }
+
+    .controls {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 60px;
+      width: 100%;
+    }
+
+    .img-btn {
+      margin-top: 5px;
+      width: 190px;
+      cursor: pointer;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+      z-index: 1;
+    }
+
+    .img-btn:hover {
+      transform: scale(1.1);
+      opacity: 0.85;
+    }
+
+    .img-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* === THEME CONTROLS (3 BUTTONS) === */
+    .theme-controls {
+      position: absolute;
+      bottom: -8vh;
+      right: 0;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    .theme-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 100%;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      box-shadow:
+        0 4px 8px rgba(0, 0, 0, 0.45),
+        inset -5px -6px 10px rgba(0, 0, 0, 0.35),
+        inset 4px 5px 8px rgba(255, 255, 255, 0.55);
+    }
+
+    .theme-btn:hover {
+      transform: scale(1.1) translateY(-2px);
+    }
+
+    .theme-btn:active {
+      transform: scale(0.95);
+    }
+
+    .theme-btn.active {
+      box-shadow:
+        0 0 0 3px #fff,
+        0 4px 10px rgba(0, 0, 0, 0.5),
+        inset -5px -6px 10px rgba(0, 0, 0, 0.35),
+        inset 4px 5px 8px rgba(255, 255, 255, 0.55);
+      transform: scale(1.12) translateY(-2px);
+    }
+
+    /* === DOWNLOAD PREVIEW === */
+    .download-preview {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: rgba(0, 0, 0, 0.88);
+      border-radius: 25px;
+      z-index: 6;
+      display: none;
+    }
+
+    /* Theme button colors: Red, Winter, Green */
+    .theme-btn[data-theme="red"]    { background: radial-gradient(circle at 32% 28%, #ffb3b3 0%, #ef4b4b 45%, #7c1515 100%); }
+    .theme-btn[data-theme="winter"] { background: radial-gradient(circle at 32% 28%, #e0f7ff 0%, #56ccf2 45%, #1b4f72 100%); }
+    .theme-btn[data-theme="green"]  { background: radial-gradient(circle at 32% 28%, #b9f6ca 0%, #2ecc71 45%, #145a32 100%); }
+  </style>
+</head>
+<body>
+
+  <div class="photobooth">
+    <div class="booth-row">
+      <div class="preview" style="position:relative;">
+        <video id="video" autoplay></video>
+        <canvas id="canvas" width="700" height="500" hidden></canvas>
+        <div id="countdown"></div>
+        <img id="downloadPreview" class="download-preview" alt="Download preview">
+      </div>
+      
+      <div class="strip-container">
+        <img id="stripBgPreview" class="strip-frame" alt="">
+        <div class="photos" id="photo-strip">
+          <img id="slot1">
+          <img id="slot2">
+          <img id="slot3">
+          <img id="slot4">
+
+          <div class="theme-controls" id="themeControls">
+            <button class="theme-btn" data-theme="red"    title="Red"    onclick="selectTheme('red')"></button>
+            <button class="theme-btn" data-theme="winter" title="Winter" onclick="selectTheme('winter')"></button>
+            <button class="theme-btn" data-theme="green"  title="Green"  onclick="selectTheme('green')"></button>
+          </div>
+        </div>
+        <img id="stripOverlayPreview" class="strip-frame" alt="">
+      </div>
+    </div>
+
+    <div class="controls">
+      <img src="start.png" class="img-btn" onclick="startCapture()" alt="Start">
+      <img src="save.png" class="img-btn" onclick="printStrip()" alt="Save">
+      <img src="restart.png" class="img-btn" onclick="restartStrip()" alt="Restart">
+    </div>
+  </div>
+  
+  <canvas id="finalCanvas" width="1800" height="1200" hidden></canvas>
+
+  <script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const finalCanvas = document.getElementById('finalCanvas');
+    const fctx = finalCanvas.getContext('2d');
+    const countdown = document.getElementById('countdown');
+
+    const PHOTO_COUNT = 4;
+    const COUNTDOWN_SECONDS = 3;
+    let capturedImages = [];
+
+    const THEMES = {
+      red:    { bg: "RedB.png",    overlay: "RedO.png"    },
+      winter: { bg: "WinterB.png", overlay: "WinterO.png" },
+      green:  { bg: "GreenB.png",  overlay: "GreenO.png"  }
+    };
+
+    const THEME_ACCENT_COLORS = {
+      red:    "#ef4b4b",
+      winter: "#56ccf2",
+      green:  "#2ecc71"
+    };
+
+    const DOWNLOAD_LAYOUT = {
+      stripWidth: 1800,
+      stripHeight: 1200,
+      photos: [
+        // Photo 1 - large top-left
+        { x: 21,     y: 70, w: 895, h: 630, z: 1 },
+        // Photo 2 - bottom-left
+        { x: 22,   y: 746, w: 565, h: 395, z: 1 },
+        // Photo 3 - bottom-middle
+        { x: 620,  y: 746, w: 565, h: 395, z: 1 },
+        // Photo 4 - bottom-right
+        { x: 1212, y: 746, w: 565, h: 395, z: 1 }
+      ]
+    };
+
+    const PREVIEW_LAYOUT = {
+      photoW: 209,
+      photoH: 140,
+      startY: 20,
+      spacing: 7
+    };
+
+    let currentTheme = "red";
+
+    function selectTheme(name) {
+      if (!THEMES[name]) return;
+
+      currentTheme = name;
+
+      document.querySelectorAll(".theme-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.theme === name);
+      });
+
+      const previewVideo = document.querySelector(".preview video");
+      previewVideo.style.borderColor = THEME_ACCENT_COLORS[name] || "#ef4b4b";
+
+      positionPreviewSlots();
+      updateDownloadPreview();
+    }
+
+    function hasFullSet() {
+      return capturedImages.length === PHOTO_COUNT;
+    }
+
+    function updateDownloadPreview() {
+      const previewImg = document.getElementById("downloadPreview");
+      if (!hasFullSet()) {
+        previewImg.style.display = "none";
+        previewImg.removeAttribute("src");
+        return;
+      }
+
+      buildFinalStrip(() => {
+        previewImg.src = finalCanvas.toDataURL("image/png");
+        previewImg.style.display = "block";
+      });
+    }
+
+    function positionPreviewSlots() {
+      const { startY, spacing, photoH } = PREVIEW_LAYOUT;
+
+      for (let i = 0; i < PHOTO_COUNT; i++) {
+        const slot = document.getElementById(`slot${i + 1}`);
+        slot.style.display = "block";
+        slot.style.top = (startY + i * (photoH + spacing)) + "px";
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      selectTheme(currentTheme);
+    });
+
+    // Camera setup
+    navigator.mediaDevices.getUserMedia({
+      video: {
+        width: { ideal: 4096 }, 
+        height: { ideal: 2160 }
+      }
+    })
+    .then(stream => {
+      video.srcObject = stream;
+      video.onloadedmetadata = () => {
+        console.log("Camera Resolution:", video.videoWidth, "x", video.videoHeight);
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+      };
+    })
+    .catch(err => console.error("Camera error:", err));
+
+    function drawCover(ctx, img, dx, dy, dWidth, dHeight) {
+      const imgRatio = img.width / img.height;
+      const boxRatio = dWidth / dHeight;
+
+      let sx, sy, sWidth, sHeight;
+
+      if (imgRatio > boxRatio) {
+        sHeight = img.height;
+        sWidth = sHeight * boxRatio;
+        sx = (img.width - sWidth) / 2;
+        sy = 0;
+      } else {
+        sWidth = img.width;
+        sHeight = sWidth / boxRatio;
+        sx = 0;
+        sy = (img.height - sHeight) / 2;
+      }
+
+      ctx.drawImage(img, sx, sy, sWidth, sHeight, dx, dy, dWidth, dHeight);
+    }
+
+    function takePhoto() {
+      ctx.save();
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+
+      let frameW = canvas.width;
+      let frameH = canvas.height;
+      let frameRatio = frameW / frameH;
+
+      let srcW = video.videoWidth;
+      let srcH = video.videoHeight;
+      let srcRatio = srcW / srcH;
+
+      let sx, sy, sWidth, sHeight;
+
+      if (srcRatio > frameRatio) {
+        sHeight = srcH;
+        sWidth = sHeight * frameRatio;
+        sx = (srcW - sWidth) / 2;
+        sy = 0;
+      } else {
+        sWidth = srcW;
+        sHeight = sWidth / frameRatio;
+        sx = 0;
+        sy = (srcH - sHeight) / 2;
+      }
+
+      ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, frameW, frameH);
+      ctx.restore();
+
+      return canvas.toDataURL("image/png");
+    }
+
+    async function startCapture() {
+      capturedImages = [];
+      clearSlots();
+
+      const downloadPreview = document.getElementById("downloadPreview");
+      downloadPreview.style.display = "none";
+
+      for (let i = 0; i < PHOTO_COUNT; i++) {
+        await showCountdown(COUNTDOWN_SECONDS);
+        let imgUrl = takePhoto();
+        capturedImages.push(imgUrl);
+        document.getElementById(`slot${i + 1}`).src = imgUrl;
+      }
+
+      positionPreviewSlots();
+      updateDownloadPreview();
+    }
+
+    function showCountdown(seconds) {
+      return new Promise(resolve => {
+        if (seconds <= 0) {
+          resolve();
+          return;
+        }
+
+        let counter = seconds;
+        countdown.style.display = "block";
+        countdown.textContent = counter;
+
+        let interval = setInterval(() => {
+          counter--;
+          if (counter > 0) {
+            countdown.textContent = counter;
+          } else {
+            clearInterval(interval);
+            countdown.style.display = "none";
+            resolve();
+          }
+        }, 1000);
+      });
+    }
+
+    function clearSlots() {
+      for (let i = 1; i <= PHOTO_COUNT; i++) {
+        const slot = document.getElementById(`slot${i}`);
+        slot.src = "";
+        slot.style.display = "block";
+      }
+    }
+
+    function buildFinalStrip(callback) {
+      const { stripWidth, stripHeight, photos } = DOWNLOAD_LAYOUT;
+      const theme = THEMES[currentTheme];
+
+      finalCanvas.width = stripWidth;
+      finalCanvas.height = stripHeight;
+
+      fctx.clearRect(0, 0, stripWidth, stripHeight);
+
+      function renderPhotos() {
+        const photoJobs = capturedImages
+          .slice(0, PHOTO_COUNT)
+          .map((src, i) => ({
+            src,
+            position: photos[i]
+          }))
+          .sort((a, b) => (a.position.z ?? 0) - (b.position.z ?? 0));
+
+        if (photoJobs.length === 0) {
+          finishStrip();
+          return;
+        }
+
+        let loaded = 0;
+
+        photoJobs.forEach(job => {
+          const img = new Image();
+          img.onload = () => {
+            const p = job.position;
+            drawCover(fctx, img, p.x, p.y, p.w, p.h);
+            loaded++;
+            if (loaded === photoJobs.length) finishStrip();
+          };
+          img.onerror = () => {
+            loaded++;
+            if (loaded === photoJobs.length) finishStrip();
+          };
+          img.src = job.src;
+        });
+      }
+
+      const bg = new Image();
+      bg.onload = () => {
+        fctx.drawImage(bg, 0, 0, stripWidth, stripHeight);
+        renderPhotos();
+      };
+      bg.onerror = () => {
+        renderPhotos();
+      };
+      bg.src = theme.bg;
+
+      function finishStrip() {
+        if (!theme.overlay) {
+          callback();
+          return;
+        }
+
+        const overlay = new Image();
+        overlay.onload = () => {
+          fctx.drawImage(overlay, 0, 0, stripWidth, stripHeight);
+          callback();
+        };
+        overlay.onerror = () => callback();
+        overlay.src = theme.overlay;
+      }
+    }
+
+    function printStrip() {
+      if (!hasFullSet()) return;
+
+      buildFinalStrip(() => {
+        let dataUrl = finalCanvas.toDataURL("image/png");
+        let link = document.createElement("a");
+        link.download = `photobooth_${currentTheme}.png`;
+        link.href = dataUrl;
+        link.click();
+      });
+    }
+
+    function restartStrip() {
+      capturedImages = [];
+      clearSlots();
+
+      const downloadPreview = document.getElementById("downloadPreview");
+      downloadPreview.style.display = "none";
+      downloadPreview.removeAttribute("src");
+    }
+  </script>
+  
+</body>
+</html>
